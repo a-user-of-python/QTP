@@ -96,16 +96,7 @@ The recommended QEMU configuration. Every field optional; absent means
     "aio": "threads"
   },
   "network": { "device": "virtio-net-pci" },
-  "input": { "pointer": "usb-tablet" },
-  "translation_cache": {
-    "tier": "persistent",
-    "budget_mb": 512,
-    "budget_fraction_of_host_ram": 0.125,
-    "eviction": "lru",
-    "persist": true,
-    "prewarm": [{ "target": "boot", "source": "history", "priority": 1 }],
-    "validate": "content-hash"
-  }
+  "input": { "pointer": "usb-tablet" }
 }
 ```
 
@@ -129,31 +120,6 @@ Field semantics:
   the framebuffer the guest is offered.
 - `disk.interface/cache/aio`, `network.device`, `input.pointer` — device
   model choices, cheapest-first where the guest has drivers.
-
-### `config.translation_cache`
-
-AOT / pre-translation cache intent. Full design, feasibility tiers, and
-security constraints: [`AOT-CACHE.md`](AOT-CACHE.md). Summary:
-
-- `tier` — `volatile` (stock QEMU TB cache; the only tier honoured
-  today), `resident` (budgeted in-RAM cache with per-block eviction),
-  `persistent` (+ on-disk across runs), `prewarm` (+ ahead-of-execution
-  translation of the `prewarm` list). Higher tiers need QEMU patches;
-  the resolver reports the achieved tier and never fakes a higher one.
-- `budget_mb` / `budget_fraction_of_host_ram` — hard cap on resident
-  translated code, so a guest image larger than host RAM (e.g. 8 GB ISO
-  on a 4 GB laptop) keeps only a hot/recent working set. Resolver clamps
-  cache + guest RAM against host RAM.
-- `eviction` — `flush-all` (today), `lru`, `lfu`, `clock`.
-- `persist` — allow on-disk translated blocks between runs. On iOS,
-  W^X forbids a native-code cache; persistence there means interpreter
-  bytecode only.
-- `prewarm` — ordered targets (`boot`, `kernel`, `init`, `shell`) with
-  `source` `guest-image` or `history` (hot set learned from a prior run)
-  and `priority`.
-- `validate` — `content-hash` is **required** for `persistent`/`prewarm`
-  tiers (stale-block execution is guest corruption, not a slowdown);
-  `none` only for `volatile`.
 
 ### `modes`
 

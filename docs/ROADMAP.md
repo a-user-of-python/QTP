@@ -24,19 +24,6 @@
 - [ ] Swift resolver port (UTM-class integration)
 - [ ] Pack repository index format + integrity checks for streamed packs
 
-## Translation cache (docs/AOT-CACHE.md, gated tier by tier)
-
-- [x] Design doc: TB mechanics, serialization/invalidation/ASLR/W^X
-      constraints, cache keying, pack-format extension, benchmark plan
-- [ ] Tier 1 experiment: budgeted resident cache with LRU eviction
-      (QEMU TCG patch) vs flush-all at equal budget — publish numbers
-      either way; stop here if it does not win
-- [ ] Tier 2: persistent TCG IR / interpreter-bytecode cache
-      (iOS-compatible; no native code stored)
-- [ ] Tier 3: persistent relocatable native-code cache (desktop only;
-      impossible on stock iOS)
-- [ ] Tier 4: AOT prewarm from history hot-set
-
 ## Later
 
 - [ ] Signed pack repositories

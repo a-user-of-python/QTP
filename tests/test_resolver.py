@@ -76,33 +76,5 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(validate_pack(bad))
 
 
-class TestTranslationCache(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.packs, _ = load_packs(os.path.join(ROOT, "packs"))
-
-    def test_persistent_intent_reports_volatile_achieved(self):
-        result = resolve(GUEST, HOST, self.packs)
-        self.assertEqual(
-            result.config["translation_cache"]["tier"], "persistent")
-        self.assertTrue(any("achieved" in line and "volatile" in line
-                            for line in result.explanation))
-        self.assertTrue(any("W^X" in line for line in result.explanation))
-
-    def test_budget_clamped_against_host_and_guest_ram(self):
-        result = resolve(GUEST, HOST, self.packs, user_overrides={
-            "translation_cache": {"budget_mb": 99999,
-                                  "budget_fraction_of_host_ram": None}})
-        budget = result.config["translation_cache"]["budget_mb"]
-        guest_ram = result.config["memory"]["ram_mb"]
-        self.assertLessEqual(budget + guest_ram, int(HOST["ram_mb"] * 0.85))
-
-    def test_persistent_without_content_hash_rejected(self):
-        pack = copy.deepcopy(self.packs[0])
-        pack["config"]["translation_cache"]["validate"] = "none"
-        self.assertTrue(any("content-hash" in e
-                            for e in validate_pack(pack)))
-
-
 if __name__ == "__main__":
     unittest.main()
