@@ -31,7 +31,12 @@ deterministic, and dependency-free in the reference implementation
    Merge is deep for objects, replace for scalars/lists.
 5. **Clamp** against frontend policy: max RAM fraction of host, allowed
    device models, max vCPUs vs host cores, TCG threading support. Every
-   clamp is recorded in the explanation.
+   clamp is recorded in the explanation. Capability-gated sections
+   (hugepages, io_uring, iothreads, snapshot resume) downgrade honestly
+   when the host profile's `capabilities` say no — intent is never
+   reported as capability. Declared drivers are checked against the
+   guest profile's `drivers_available`, with declared fallback devices
+   substituted and explained.
 6. **Render** outputs:
    - structured resolved config (for frontends with their own argv builder),
    - QEMU argv fragment (reference rendering),

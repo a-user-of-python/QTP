@@ -57,8 +57,14 @@ with four sections:
    - Display/GPU: device model (e.g. virtio-gpu, ramfb, VGA), resolution
      caps, refresh behaviour.
    - I/O: disk interface and cache mode, network device model, input devices.
-   - Power/thermal: performance mode vs sustained/thermal mode variants of
-     the same pack, so a frontend can switch under thermal pressure.
+   - Drivers (declared, never bundled), disk image options, CPU feature
+     masking, hugepages/balloon, I/O threads/queues, snapshot resume,
+     network MTU — each capability-gated with honest fallbacks.
+   - Power/thermal: mode variants plus a thermal step ladder and heat
+     curve for the runtime governor ([`docs/THERMAL-GOVERNOR.md`](docs/THERMAL-GOVERNOR.md)),
+     which maps heat over time, adjusts in real time under the user's
+     performance/balanced/battery mode, and calibrates to the
+     individual phone.
 3. **Rationale** — a human-readable note per non-default choice: why this
    value, for this pairing. No magic numbers without a reason.
 4. **Evidence** — benchmark records (or an explicit `unmeasured` marker):
@@ -96,11 +102,13 @@ standard library only). Design: [`docs/RESOLVER.md`](docs/RESOLVER.md).
 | `docs/BLUEPRINT.md` | Full design: goals, non-goals, architecture |
 | `docs/PACK-FORMAT.md` | Pack format specification |
 | `docs/RESOLVER.md` | Resolver/loader design |
+| `docs/THERMAL-GOVERNOR.md` | Runtime thermal governor: heat curves, modes, per-device calibration |
 | `docs/BENCHMARKS.md` | Benchmark methodology (honest-numbers rules) |
 | `docs/PRIOR-ART.md` | What already exists, and how QTP differs |
 | `docs/ROADMAP.md` | Milestones |
 | `schema/qtp-pack.schema.json` | JSON Schema for packs |
 | `qtp/resolver.py` | Reference resolver (stdlib Python) |
+| `qtp/thermal.py` | Thermal governor reference logic |
 | `packs/utm-se-iphone13/` | Example pack skeleton (unmeasured) |
 | `tests/` | Resolver tests |
 

@@ -9,6 +9,17 @@
 - [x] Prior-art survey
 - [x] Example pack skeleton: UTM SE on iPhone 13 (unmeasured)
 
+## v0.1.1 — Pack sections + thermal governor
+
+- [x] Pack sections: declared drivers (no blobs), disk image opts,
+      display refresh cap, CPU feature masking, hugepages/balloon
+      target, I/O threads/queues, snapshot resume, network MTU/queues
+      — all capability-gated with explained fallbacks
+- [x] Thermal governor design + reference logic: heat curves,
+      performance/balanced/battery modes, hysteresis, per-device
+      calibration that learns each phone's thermal behaviour
+- [ ] Frontend sample source for thermal states (iOS/Android probes)
+
 ## v0.2 — First measured pack
 
 - [ ] Benchmark harness scripts implementing `BENCHMARKS.md` test set
@@ -28,6 +39,6 @@
 
 - [ ] Signed pack repositories
 - [ ] Community pack submission process with evidence review
-- [ ] Runtime mode switching where QEMU supports it live
+- [ ] Runtime mode switching where QEMU supports it live (governor steps)
 - [ ] Upstream conversations: QEMU, UTM, libvirt — pack format as a
       shared artifact rather than another private preset system

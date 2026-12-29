@@ -95,8 +95,15 @@ The recommended QEMU configuration. Every field optional; absent means
     "cache": "writeback",
     "aio": "threads"
   },
-  "network": { "device": "virtio-net-pci" },
-  "input": { "pointer": "usb-tablet" }
+  "network": { "device": "virtio-net-pci", "mtu": null, "queues": 1 },
+  "input": { "pointer": "usb-tablet" },
+  "io": { "iothreads": 0 },
+  "snapshot": { "resume": "prefer", "name": "qtp-boot",
+                "invalidate_on": ["image-change", "config-change"] },
+  "drivers": { "required": [
+    { "name": "virtio_net", "kind": "virtio-net",
+      "source": "guest-bundled", "fallback_device": "e1000" } ] },
+  "thermal": { "steps": [ "..." ], "curve": [ "..." ] }
 }
 ```
 
@@ -120,6 +127,58 @@ Field semantics:
   the framebuffer the guest is offered.
 - `disk.interface/cache/aio`, `network.device`, `input.pointer` — device
   model choices, cheapest-first where the guest has drivers.
+- `cpu.features_enable` / `features_disable` — CPU feature masking:
+  expose only what the host executes fast, hide features that fall into
+  slow emulation paths for this pairing. Rendered as `-cpu model,+f,-g`.
+- `memory.balloon_target_mb` — balloon floor the host may reclaim down
+  to under pressure (must be below `ram_mb`; resolver drops it otherwise).
+- `memory.hugepages` — `off` / `prefer` / `require` plus size. Rendered
+  by the frontend (mem-path/memory-backend is host-specific) and gated
+  on host capability: `prefer`/`require` on a host that cannot provide
+  hugepages resolves to `off` with an explanation, never silently.
+- `display.refresh_hz_cap` — frontend frame-pacing cap. Interpreted
+  display paths often cannot usefully exceed a modest refresh; the cap
+  is a hypothesis to measure, applied by the frontend, not argv.
+- `disk.format/cluster_size_kb/preallocation` — image-creation options
+  (qemu-img), declared so a frontend creating the image uses the pack's
+  values; `discard`/`detect_zeroes`/`queues` are runtime drive options.
+- `network.mtu/queues` — MTU (576–9000, resolver-validated) and
+  multiqueue count. Multiqueue without iothreads resolves to 1 queue:
+  queues nobody services only add contention.
+- `io.iothreads` — dedicated I/O threads, clamped to host cores, zeroed
+  where the frontend does not support them.
+- `snapshot.resume` — `off` / `prefer` / `require` plus snapshot name
+  and `invalidate_on` conditions. Resume-instead-of-cold-boot only
+  where the frontend supports it; otherwise resolves to `off` with an
+  explanation. A snapshot is guest state, not pack data: packs name
+  one, they never carry one.
+- `drivers.required` — **declared, never bundled.** Each entry names a
+  guest driver, its kind, its legitimate source (`guest-bundled`,
+  `user-supplied`, `frontend-provided`), and a `fallback_device`. Packs
+  carry no driver blobs, URLs, or paths — validation rejects them
+  (licensing and safety: a pack is data, not a download). The resolver
+  compares declarations against the guest profile's
+  `drivers_available`: missing driver + fallback → fallback device,
+  explained; missing + no fallback → loud warning, device kept.
+- `thermal.steps/curve` — step ladder and expected heat curve for the
+  runtime thermal governor. See `THERMAL-GOVERNOR.md`.
+
+### Which ideas made it in, and why
+
+Evaluated for pack-expressibility and resolver-enforceability:
+
+| Idea | In pack? | Form |
+| --- | --- | --- |
+| Guest drivers | Declare only | `drivers.required` + fallbacks; blobs rejected |
+| Disk image opts | Yes | creation opts declared, runtime opts in argv |
+| Display caps/throttle | Yes | resolution cap in argv, refresh cap frontend-applied |
+| CPU feature masking | Yes | `features_enable/disable` in `-cpu` |
+| Hugepages/balloon | Yes, gated | capability-checked, honest downgrade |
+| I/O threading/queues | Yes | `io.iothreads`, per-device queues, clamped |
+| Snapshot resume | Yes, gated | named snapshot + invalidation, capability-checked |
+| Network model/MTU | Yes | device + MTU + queues |
+| Thermal governor | Yes | `thermal` ladder/curve + `qtp/thermal.py` |
+| AOT translation cache | No | removed: per-engine work, breaks portability |
 
 ### `modes`
 

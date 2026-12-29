@@ -18,12 +18,24 @@ SAFE_DEFAULTS = {
     "tcg": {"tb_size_mb": 32, "threading": "single", "icount_shift": None},
     "cpu": {"model": "max", "vcpus": 1,
             "topology": {"sockets": 1, "cores": 1, "threads": 1},
-            "features_disable": []},
-    "memory": {"ram_mb": 512, "balloon": False, "prealloc": False},
-    "display": {"device": "virtio-gpu-pci", "max_width": 1280, "max_height": 800},
-    "disk": {"interface": "virtio", "cache": "writeback", "aio": "threads"},
-    "network": {"device": "virtio-net-pci"},
+            "features_enable": [], "features_disable": []},
+    "memory": {"ram_mb": 512, "balloon": False, "balloon_target_mb": None,
+               "prealloc": False,
+               "hugepages": {"mode": "off", "size_mb": None}},
+    "display": {"device": "virtio-gpu-pci", "max_width": 1280,
+                "max_height": 800, "refresh_hz_cap": None},
+    "disk": {"interface": "virtio", "cache": "writeback", "aio": "threads",
+             "format": "qcow2", "cluster_size_kb": None,
+             "preallocation": "off", "discard": "ignore",
+             "detect_zeroes": "off", "queues": 1},
+    "network": {"device": "virtio-net-pci", "mtu": None, "queues": 1},
     "input": {"pointer": "usb-tablet"},
+    "io": {"iothreads": 0},
+    "snapshot": {"resume": "off", "name": None},
+    # Drivers are declared, never bundled: a pack names what the guest
+    # needs and where it legitimately comes from (guest-bundled,
+    # user-supplied, frontend-provided). See docs/PACK-FORMAT.md.
+    "drivers": {"required": []},
 }
 
 # Specificity weights (docs/RESOLVER.md).
@@ -62,6 +74,28 @@ def validate_pack(pack):
         errors.append("evidence.status must be 'unmeasured' or 'measured'")
     if ev.get("status") == "measured" and not ev.get("records"):
         errors.append("measured evidence requires records")
+    config = pack.get("config") or {}
+    for req in (config.get("drivers") or {}).get("required") or []:
+        if not isinstance(req, dict) or not req.get("name"):
+            errors.append("drivers.required entries need a name")
+            continue
+        if req.get("source") not in (None, "guest-bundled",
+                                      "user-supplied", "frontend-provided"):
+            errors.append(
+                f"driver {req['name']}: source must declare provenance; "
+                "packs never bundle driver blobs")
+        if "blob" in req or "url" in req or "path" in req:
+            errors.append(
+                f"driver {req['name']}: packs declare drivers, "
+                "they do not carry or fetch them")
+    thermal = config.get("thermal") or {}
+    steps = thermal.get("steps") or []
+    for entry in thermal.get("curve") or []:
+        if steps and int(entry.get("step", 0)) >= len(steps):
+            errors.append("thermal.curve step index beyond thermal.steps")
+        if entry.get("expected_state") not in (
+                None, "nominal", "fair", "serious", "critical"):
+            errors.append("thermal.curve expected_state is not a state")
     return errors
 
 
@@ -121,7 +155,7 @@ def deep_merge(base, overlay, origin, origins, prefix=""):
     return out
 
 
-def clamp(config, host, explanation):
+def clamp(config, host, explanation, guest=None):
     """Frontend-policy clamps. Records every change in explanation."""
     ram = config.get("memory", {}).get("ram_mb")
     host_ram = host.get("ram_mb")
@@ -142,6 +176,100 @@ def clamp(config, host, explanation):
         explanation.append(
             "tcg.threading downgraded multi -> single (host policy)")
         config["tcg"]["threading"] = "single"
+
+    # Capability-gated fallbacks. A pack may *ask* for hugepages, io_uring,
+    # snapshot resume, iothreads; if the host/frontend cannot do it, the
+    # resolver downgrades and says so. Intent is never faked as capability.
+    caps = host.get("capabilities") or {}
+
+    disk = config.get("disk", {})
+    if disk.get("aio") == "io_uring" and not caps.get("io_uring"):
+        explanation.append("disk.aio downgraded io_uring -> threads "
+                           "(host has no io_uring)")
+        disk["aio"] = "threads"
+    if disk.get("aio") == "native" and disk.get("cache") != "none":
+        explanation.append("disk.aio native requires cache=none; "
+                           "downgraded to threads")
+        disk["aio"] = "threads"
+
+    mem = config.get("memory", {})
+    huge = mem.get("hugepages") or {}
+    if huge.get("mode") in ("prefer", "require") and not caps.get("hugepages"):
+        explanation.append(
+            f"memory.hugepages {huge['mode']} -> off (host/frontend "
+            "cannot provide hugepages)")
+        huge["mode"] = "off"
+    target = mem.get("balloon_target_mb")
+    if target and mem.get("ram_mb") and target >= mem["ram_mb"]:
+        explanation.append("memory.balloon_target_mb dropped "
+                           "(must be below ram_mb)")
+        mem["balloon_target_mb"] = None
+
+    io_cfg = config.get("io", {})
+    if io_cfg.get("iothreads") and not caps.get("iothreads", True):
+        explanation.append("io.iothreads -> 0 (frontend does not "
+                           "support iothreads)")
+        io_cfg["iothreads"] = 0
+    cores = (host.get("perf_cores") or 0) + (host.get("efficiency_cores") or 0)
+    if cores and io_cfg.get("iothreads", 0) > cores:
+        explanation.append(
+            f"io.iothreads clamped {io_cfg['iothreads']} -> {cores} "
+            "(host core count)")
+        io_cfg["iothreads"] = cores
+    for section in ("disk", "network"):
+        queues = config.get(section, {}).get("queues")
+        if queues and io_cfg.get("iothreads", 0) == 0 and queues > 1:
+            explanation.append(
+                f"{section}.queues {queues} -> 1 (multiqueue without "
+                "iothreads only adds contention here)")
+            config[section]["queues"] = 1
+
+    snap = config.get("snapshot", {})
+    if snap.get("resume") in ("prefer", "require"):
+        if not caps.get("snapshot_resume"):
+            explanation.append(
+                f"snapshot.resume {snap['resume']} -> off (frontend "
+                "cannot resume snapshots)")
+            snap["resume"] = "off"
+        elif not snap.get("name"):
+            explanation.append("snapshot.resume -> off (no snapshot named)")
+            snap["resume"] = "off"
+
+    net = config.get("network", {})
+    if net.get("mtu") and not (576 <= net["mtu"] <= 9000):
+        explanation.append(f"network.mtu {net['mtu']} dropped "
+                           "(outside 576..9000)")
+        net["mtu"] = None
+
+    # Declared drivers vs what the guest actually has. Missing driver +
+    # declared fallback device -> use the fallback and say so. Missing
+    # driver + no fallback -> keep the device, warn loudly; the guest
+    # may still boot without that device working, and hiding that would
+    # be worse than saying it.
+    available = set((guest or {}).get("drivers_available") or [])
+    section_for_kind = {"virtio-net": "network", "virtio-blk": "disk",
+                        "virtio-gpu": "display", "balloon": "memory"}
+    for req in (config.get("drivers") or {}).get("required") or []:
+        name = req.get("name")
+        if not name or name in available:
+            continue
+        fallback = req.get("fallback_device")
+        section = section_for_kind.get(req.get("kind"))
+        if fallback and section and section != "memory":
+            key = "interface" if section == "disk" else "device"
+            explanation.append(
+                f"driver {name} not in guest; {section}.{key} "
+                f"{config[section].get(key)} -> {fallback} (declared fallback)")
+            config[section][key] = fallback
+        elif fallback and section == "memory":
+            explanation.append(
+                f"driver {name} not in guest; balloon disabled "
+                "(declared fallback)")
+            config["memory"]["balloon"] = False
+        else:
+            explanation.append(
+                f"WARNING driver {name} declared required but not in "
+                "guest and no fallback declared; device may not work")
     return config
 
 
@@ -160,6 +288,8 @@ def render_argv(config):
     cpu = config.get("cpu", {})
     if cpu.get("model"):
         model = cpu["model"]
+        for feat in cpu.get("features_enable") or []:
+            model += f",+{feat}"
         for feat in cpu.get("features_disable") or []:
             model += f",-{feat}"
         argv += ["-cpu", model]
@@ -174,18 +304,55 @@ def render_argv(config):
     mem = config.get("memory", {})
     if mem.get("ram_mb"):
         argv += ["-m", str(mem["ram_mb"])]
+    if mem.get("prealloc"):
+        argv += ["-mem-prealloc"]
+    if mem.get("balloon"):
+        argv += ["-device", "virtio-balloon-pci"]
+    # memory.hugepages is rendered by the frontend (mem-path / memory
+    # backend objects are host-specific); resolver already gated it on
+    # host capability. Same for display.refresh_hz_cap and
+    # disk.cluster_size_kb / preallocation (qemu-img create-time options):
+    # declared in config, applied by the frontend, not argv here.
     disp = config.get("display", {})
     if disp.get("device"):
         dev = disp["device"]
         if disp.get("max_width") and disp.get("max_height"):
             dev += f",xres={disp['max_width']},yres={disp['max_height']}"
         argv += ["-device", dev]
+    io_cfg = config.get("io", {})
+    for i in range(io_cfg.get("iothreads") or 0):
+        argv += ["-object", f"iothread,id=iothread{i}"]
+    disk = config.get("disk", {})
+    if disk.get("interface"):
+        drive = "file=<disk>,format=" + str(disk.get("format", "qcow2"))
+        drive += f",cache={disk.get('cache', 'writeback')}"
+        drive += f",aio={disk.get('aio', 'threads')}"
+        if disk.get("discard") and disk["discard"] != "ignore":
+            drive += f",discard={disk['discard']}"
+        if disk.get("detect_zeroes") and disk["detect_zeroes"] != "off":
+            drive += f",detect-zeroes={disk['detect_zeroes']}"
+        if io_cfg.get("iothreads"):
+            drive += ",iothread=iothread0"
+        argv += ["-drive", drive]
+        if disk["interface"] == "virtio" and (disk.get("queues") or 1) > 1:
+            argv += ["-device",
+                     f"virtio-blk-pci,num-queues={disk['queues']}"]
     net = config.get("network", {})
     if net.get("device"):
-        argv += ["-device", net["device"]]
+        netdev = "user,id=net0"
+        if net.get("mtu"):
+            netdev += f",mtu={net['mtu']}"
+        argv += ["-netdev", netdev]
+        device = net["device"] + ",netdev=net0"
+        if (net.get("queues") or 1) > 1 and "virtio" in net["device"]:
+            device += ",mq=on"
+        argv += ["-device", device]
     inp = config.get("input", {})
     if inp.get("pointer"):
         argv += ["-device", inp["pointer"]]
+    snap = config.get("snapshot", {})
+    if snap.get("resume") in ("prefer", "require") and snap.get("name"):
+        argv += ["-loadvm", snap["name"]]
     return argv
 
 
@@ -224,7 +391,7 @@ def resolve(guest, host, packs, mode=None, user_overrides=None):
         explanation.append("no pack matched; safe defaults used")
     if user_overrides:
         config = deep_merge(config, user_overrides, "user", origins)
-    config = clamp(config, host, explanation)
+    config = clamp(config, host, explanation, guest)
     rationale = (chosen or {}).get("rationale") or {}
     for path in sorted(origins):
         line = f"{path}: from {origins[path]}"

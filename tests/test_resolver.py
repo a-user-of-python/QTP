@@ -78,3 +78,70 @@ class TestValidation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPackSections(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.packs, _ = load_packs(os.path.join(ROOT, "packs"))
+
+    def test_driver_fallback_when_guest_lacks_driver(self):
+        guest = dict(GUEST, drivers_available=["virtio_blk"])
+        result = resolve(guest, HOST, self.packs)
+        self.assertEqual(result.config["network"]["device"], "e1000")
+        self.assertEqual(result.config["display"]["device"], "ramfb")
+        self.assertFalse(result.config["memory"]["balloon"])
+        self.assertTrue(any("fallback" in line
+                            for line in result.explanation))
+
+    def test_drivers_present_no_fallback(self):
+        guest = dict(GUEST, drivers_available=[
+            "virtio_net", "virtio_blk", "virtio_gpu", "virtio_balloon"])
+        result = resolve(guest, HOST, self.packs)
+        self.assertEqual(result.config["network"]["device"],
+                         "virtio-net-pci")
+
+    def test_driver_blob_rejected(self):
+        pack = copy.deepcopy(self.packs[0])
+        pack["config"]["drivers"]["required"][0]["url"] = "https://x/y"
+        self.assertTrue(validate_pack(pack))
+
+    def test_capability_fallbacks_honest(self):
+        overrides = {
+            "memory": {"hugepages": {"mode": "require", "size_mb": 2}},
+            "disk": {"aio": "io_uring"},
+            "io": {"iothreads": 2},
+            "snapshot": {"resume": "require", "name": "qtp-boot"},
+        }
+        host = dict(HOST, capabilities={"iothreads": False})
+        result = resolve(GUEST, host, self.packs, user_overrides=overrides)
+        self.assertEqual(result.config["memory"]["hugepages"]["mode"], "off")
+        self.assertEqual(result.config["disk"]["aio"], "threads")
+        self.assertEqual(result.config["io"]["iothreads"], 0)
+        self.assertEqual(result.config["snapshot"]["resume"], "off")
+        self.assertNotIn("-loadvm", result.argv)
+
+    def test_capabilities_present_render_argv(self):
+        host = dict(HOST, capabilities={
+            "hugepages": True, "io_uring": True, "iothreads": True,
+            "snapshot_resume": True})
+        overrides = {"io": {"iothreads": 1}, "disk": {"queues": 2},
+                     "network": {"mtu": 9000, "queues": 2},
+                     "cpu": {"features_enable": ["sve"],
+                             "features_disable": ["pmu"]}}
+        guest = dict(GUEST, drivers_available=[
+            "virtio_net", "virtio_blk", "virtio_gpu", "virtio_balloon"])
+        result = resolve(guest, host, self.packs, user_overrides=overrides)
+        joined = " ".join(result.argv)
+        self.assertIn("-loadvm qtp-boot", joined)
+        self.assertIn("iothread,id=iothread0", joined)
+        self.assertIn("num-queues=2", joined)
+        self.assertIn("mtu=9000", joined)
+        self.assertIn("+sve", joined)
+        self.assertIn("-pmu", joined)
+
+    def test_thermal_section_in_example_pack(self):
+        thermal = self.packs[0]["config"]["thermal"]
+        self.assertEqual(len(thermal["steps"]), 4)
+        self.assertTrue(thermal["curve"])
+        self.assertEqual(validate_pack(self.packs[0]), [])
