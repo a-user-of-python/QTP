@@ -24,6 +24,11 @@ SAFE_DEFAULTS = {
     "disk": {"interface": "virtio", "cache": "writeback", "aio": "threads"},
     "network": {"device": "virtio-net-pci"},
     "input": {"pointer": "usb-tablet"},
+    # docs/AOT-CACHE.md: intent only on stock QEMU (tier "volatile").
+    "translation_cache": {"tier": "volatile", "budget_mb": None,
+                          "budget_fraction_of_host_ram": None,
+                          "eviction": "flush-all", "persist": False,
+                          "prewarm": [], "validate": "none"},
 }
 
 # Specificity weights (docs/RESOLVER.md).
@@ -62,6 +67,15 @@ def validate_pack(pack):
         errors.append("evidence.status must be 'unmeasured' or 'measured'")
     if ev.get("status") == "measured" and not ev.get("records"):
         errors.append("measured evidence requires records")
+    tc = (pack.get("config") or {}).get("translation_cache") or {}
+    tier = tc.get("tier", "volatile")
+    if tier not in ("volatile", "resident", "persistent", "prewarm"):
+        errors.append(f"translation_cache.tier invalid: {tier!r}")
+    if tier in ("persistent", "prewarm") and tc.get("validate") != "content-hash":
+        errors.append("persistent/prewarm translation_cache requires "
+                      "validate='content-hash' (docs/AOT-CACHE.md)")
+    if tc.get("eviction", "flush-all") not in ("flush-all", "lru", "lfu", "clock"):
+        errors.append("translation_cache.eviction invalid")
     return errors
 
 
@@ -142,6 +156,34 @@ def clamp(config, host, explanation):
         explanation.append(
             "tcg.threading downgraded multi -> single (host policy)")
         config["tcg"]["threading"] = "single"
+    tc = config.get("translation_cache") or {}
+    if tc:
+        budget = tc.get("budget_mb")
+        frac = tc.get("budget_fraction_of_host_ram")
+        if frac and host_ram:
+            frac_budget = int(host_ram * frac)
+            budget = frac_budget if budget is None else min(budget, frac_budget)
+        if budget and host_ram:
+            # Cache + guest RAM must leave host headroom (docs/AOT-CACHE.md).
+            guest_ram = config.get("memory", {}).get("ram_mb") or 0
+            cap = max(16, int(host_ram * 0.85) - guest_ram)
+            if budget > cap:
+                explanation.append(
+                    f"translation_cache.budget_mb clamped {budget} -> {cap} "
+                    "(cache + guest RAM vs host RAM)")
+                budget = cap
+        tc["budget_mb"] = budget
+        tier = tc.get("tier", "volatile")
+        if tier != "volatile":
+            # Stock QEMU honours only the volatile tier; record intent,
+            # report achieved tier honestly (docs/AOT-CACHE.md).
+            explanation.append(
+                f"translation_cache.tier {tier!r} requested; achieved "
+                "'volatile' on stock QEMU (higher tiers need QEMU patches)")
+            if host.get("platform") == "ios" and tc.get("persist"):
+                explanation.append(
+                    "translation_cache.persist on iOS: native-code cache "
+                    "forbidden by W^X; interpreter-bytecode tier only")
     return config
 
 

@@ -1,1 +1,382 @@
-{"$defs":{"config":{"additionalProperties":false,"properties":{"cpu":{"additionalProperties":false,"properties":{"features_disable":{"items":{"type":"string"},"type":"array"},"model":{"type":"string"},"topology":{"additionalProperties":false,"properties":{"cores":{"minimum":1,"type":"integer"},"sockets":{"minimum":1,"type":"integer"},"threads":{"minimum":1,"type":"integer"}},"type":"object"},"vcpus":{"maximum":256,"minimum":1,"type":"integer"}},"type":"object"},"disk":{"additionalProperties":false,"properties":{"aio":{"enum":["native","threads","io_uring"]},"cache":{"enum":["none","writeback","writethrough","directsync","unsafe"]},"interface":{"type":"string"}},"type":"object"},"display":{"additionalProperties":false,"properties":{"device":{"type":"string"},"max_height":{"minimum":200,"type":"integer"},"max_width":{"minimum":320,"type":"integer"}},"type":"object"},"input":{"additionalProperties":false,"properties":{"pointer":{"type":"string"}},"type":"object"},"memory":{"additionalProperties":false,"properties":{"balloon":{"type":"boolean"},"prealloc":{"type":"boolean"},"ram_mb":{"minimum":16,"type":"integer"}},"type":"object"},"network":{"additionalProperties":false,"properties":{"device":{"type":"string"}},"type":"object"},"tcg":{"additionalProperties":false,"properties":{"icount_shift":{"maximum":20,"minimum":0,"type":["integer","null"]},"tb_size_mb":{"maximum":4096,"minimum":1,"type":"integer"},"threading":{"enum":["single","multi"]}},"type":"object"}},"type":"object"},"evidence":{"additionalProperties":false,"properties":{"notes":{"type":"string"},"records":{"items":{"additionalProperties":false,"properties":{"baseline":{"type":"object"},"date":{"type":"string"},"guest":{"type":"string"},"host":{"type":"string"},"method":{"type":"string"},"pack":{"type":"object"}},"required":["date","host","guest","method","baseline","pack"],"type":"object"},"type":"array"},"status":{"enum":["unmeasured","measured"]}},"required":["status"],"type":"object"},"match":{"additionalProperties":false,"properties":{"exclude":{"additionalProperties":false,"properties":{"host":{"additionalProperties":false,"properties":{"ram_mb_below":{"minimum":0,"type":"integer"}},"type":"object"}},"type":"object"},"guest":{"additionalProperties":false,"properties":{"arch":{"$ref":"#/$defs/stringList"},"os_family":{"$ref":"#/$defs/stringList"},"workload":{"$ref":"#/$defs/stringList"}},"type":"object"},"host":{"additionalProperties":false,"properties":{"chip":{"$ref":"#/$defs/stringList"},"jit_available":{"type":"boolean"},"platform":{"$ref":"#/$defs/stringList"},"thermal_class":{"$ref":"#/$defs/stringList"}},"type":"object"}},"type":"object"},"stringList":{"items":{"type":"string"},"minItems":1,"type":"array"}},"$id":"https://github.com/a-user-of-python/QTP/schema/qtp-pack.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"config":{"$ref":"#/$defs/config"},"evidence":{"$ref":"#/$defs/evidence"},"format":{"const":"qtp-pack/1"},"id":{"pattern":"^[a-z0-9][a-z0-9_-]*$","type":"string"},"match":{"$ref":"#/$defs/match"},"modes":{"additionalProperties":{"$ref":"#/$defs/config"},"type":"object"},"rationale":{"additionalProperties":{"type":"string"},"type":"object"},"title":{"minLength":1,"type":"string"},"version":{"pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$","type":"string"}},"required":["format","id","version","title","match","config","evidence"],"title":"QTP Pack (qtp-pack/1)","type":"object"}
+{
+  "$defs": {
+    "config": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "additionalProperties": false,
+          "properties": {
+            "features_disable": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "model": {
+              "type": "string"
+            },
+            "topology": {
+              "additionalProperties": false,
+              "properties": {
+                "cores": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "sockets": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "threads": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "vcpus": {
+              "maximum": 256,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "disk": {
+          "additionalProperties": false,
+          "properties": {
+            "aio": {
+              "enum": [
+                "native",
+                "threads",
+                "io_uring"
+              ]
+            },
+            "cache": {
+              "enum": [
+                "none",
+                "writeback",
+                "writethrough",
+                "directsync",
+                "unsafe"
+              ]
+            },
+            "interface": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "display": {
+          "additionalProperties": false,
+          "properties": {
+            "device": {
+              "type": "string"
+            },
+            "max_height": {
+              "minimum": 200,
+              "type": "integer"
+            },
+            "max_width": {
+              "minimum": 320,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "pointer": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "memory": {
+          "additionalProperties": false,
+          "properties": {
+            "balloon": {
+              "type": "boolean"
+            },
+            "prealloc": {
+              "type": "boolean"
+            },
+            "ram_mb": {
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "network": {
+          "additionalProperties": false,
+          "properties": {
+            "device": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "tcg": {
+          "additionalProperties": false,
+          "properties": {
+            "icount_shift": {
+              "maximum": 20,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "tb_size_mb": {
+              "maximum": 4096,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "threading": {
+              "enum": [
+                "single",
+                "multi"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "translation_cache": {
+          "additionalProperties": false,
+          "properties": {
+            "budget_fraction_of_host_ram": {
+              "exclusiveMinimum": 0,
+              "maximum": 0.75,
+              "type": "number"
+            },
+            "budget_mb": {
+              "maximum": 16384,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "eviction": {
+              "enum": [
+                "flush-all",
+                "lru",
+                "lfu",
+                "clock"
+              ]
+            },
+            "persist": {
+              "type": "boolean"
+            },
+            "prewarm": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "priority": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "source": {
+                    "enum": [
+                      "guest-image",
+                      "history"
+                    ]
+                  },
+                  "target": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "target"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "tier": {
+              "enum": [
+                "volatile",
+                "resident",
+                "persistent",
+                "prewarm"
+              ]
+            },
+            "validate": {
+              "enum": [
+                "content-hash",
+                "none"
+              ]
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baseline": {
+                "type": "object"
+              },
+              "date": {
+                "type": "string"
+              },
+              "guest": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "pack": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "date",
+              "host",
+              "guest",
+              "method",
+              "baseline",
+              "pack"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "unmeasured",
+            "measured"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "match": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "additionalProperties": false,
+              "properties": {
+                "ram_mb_below": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "guest": {
+          "additionalProperties": false,
+          "properties": {
+            "arch": {
+              "$ref": "#/$defs/stringList"
+            },
+            "os_family": {
+              "$ref": "#/$defs/stringList"
+            },
+            "workload": {
+              "$ref": "#/$defs/stringList"
+            }
+          },
+          "type": "object"
+        },
+        "host": {
+          "additionalProperties": false,
+          "properties": {
+            "chip": {
+              "$ref": "#/$defs/stringList"
+            },
+            "jit_available": {
+              "type": "boolean"
+            },
+            "platform": {
+              "$ref": "#/$defs/stringList"
+            },
+            "thermal_class": {
+              "$ref": "#/$defs/stringList"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "stringList": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "$id": "https://github.com/a-user-of-python/QTP/schema/qtp-pack.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "$ref": "#/$defs/config"
+    },
+    "evidence": {
+      "$ref": "#/$defs/evidence"
+    },
+    "format": {
+      "const": "qtp-pack/1"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    },
+    "match": {
+      "$ref": "#/$defs/match"
+    },
+    "modes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/config"
+      },
+      "type": "object"
+    },
+    "rationale": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "title": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "id",
+    "version",
+    "title",
+    "match",
+    "config",
+    "evidence"
+  ],
+  "title": "QTP Pack (qtp-pack/1)",
+  "type": "object"
+}

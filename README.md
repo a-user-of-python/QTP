@@ -59,6 +59,13 @@ with four sections:
    - I/O: disk interface and cache mode, network device model, input devices.
    - Power/thermal: performance mode vs sustained/thermal mode variants of
      the same pack, so a frontend can switch under thermal pressure.
+   - Translation cache (design): AOT/pre-translation policy — prewarm
+     boot/kernel code, persist translated blocks across runs, and hold
+     only a budgeted hot set with LRU eviction when the guest image is
+     larger than host RAM. Stock QEMU honours only today's volatile TB
+     cache; higher tiers need QEMU patches and are gated on measured
+     wins. Design + honest feasibility tiers:
+     [`docs/AOT-CACHE.md`](docs/AOT-CACHE.md).
 3. **Rationale** — a human-readable note per non-default choice: why this
    value, for this pairing. No magic numbers without a reason.
 4. **Evidence** — benchmark records (or an explicit `unmeasured` marker):
@@ -97,6 +104,7 @@ standard library only). Design: [`docs/RESOLVER.md`](docs/RESOLVER.md).
 | `docs/PACK-FORMAT.md` | Pack format specification |
 | `docs/RESOLVER.md` | Resolver/loader design |
 | `docs/BENCHMARKS.md` | Benchmark methodology (honest-numbers rules) |
+| `docs/AOT-CACHE.md` | AOT/pre-translation cache design + feasibility tiers |
 | `docs/PRIOR-ART.md` | What already exists, and how QTP differs |
 | `docs/ROADMAP.md` | Milestones |
 | `schema/qtp-pack.schema.json` | JSON Schema for packs |

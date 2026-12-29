@@ -1,1 +1,154 @@
-{"config":{"cpu":{"features_disable":[],"model":"max","topology":{"cores":2,"sockets":1,"threads":1},"vcpus":2},"disk":{"aio":"threads","cache":"writeback","interface":"virtio"},"display":{"device":"virtio-gpu-pci","max_height":800,"max_width":1280},"input":{"pointer":"usb-tablet"},"memory":{"balloon":true,"prealloc":false,"ram_mb":1536},"network":{"device":"virtio-net-pci"},"tcg":{"icount_shift":null,"tb_size_mb":128,"threading":"single"}},"evidence":{"notes":"Skeleton pack demonstrating the format. Every value above is a hypothesis to be tested under docs/BENCHMARKS.md on real hardware. No performance claim is made.","status":"unmeasured"},"format":"qtp-pack/1","id":"debian-arm64__iphone13-utmse","match":{"exclude":{"host":{"ram_mb_below":3072}},"guest":{"arch":["aarch64"],"os_family":["linux"],"workload":["desktop","sbc-image"]},"host":{"chip":["apple-a15"],"jit_available":false,"platform":["ios"],"thermal_class":["phone"]}},"modes":{"battery":{"cpu":{"topology":{"cores":1,"sockets":1,"threads":1},"vcpus":1},"display":{"max_height":640,"max_width":1024},"memory":{"ram_mb":1024}},"performance":{"cpu":{"topology":{"cores":3,"sockets":1,"threads":1},"vcpus":3}},"sustained":{"cpu":{"topology":{"cores":1,"sockets":1,"threads":1},"vcpus":1},"display":{"max_height":640,"max_width":1024}}},"rationale":{"cpu.vcpus":"Hypothesis: 2 vCPUs on a 2-performance-core phone leaves host UI/I/O headroom. To be A/B measured at 1/2/3.","disk.interface":"virtio where guest drivers exist; cheaper than emulated IDE/SATA.","display.max_width":"Framebuffer cost hypothesis: capping guest resolution reduces redraw cost on an interpreted GPU path. To be measured.","input.pointer":"usb-tablet gives absolute pointer positioning, avoiding pointer-grab weirdness on touch hosts.","memory.ram_mb":"Conservative fraction of a 4 GB phone's RAM to avoid host memory pressure kills; resolver also clamps by host RAM.","network.device":"virtio-net where guest drivers exist; cheaper than emulated e1000-class NICs.","tcg.tb_size_mb":"Starting hypothesis for A/B measurement: interpreter re-translation cost vs RAM on a JIT-less host. Not a claim — see evidence.","tcg.threading":"Single-thread TCG is the safe baseline where multi-thread TCG support varies by build; revisit with measurements."},"title":"Debian arm64 desktop on iPhone 13 (UTM SE) — skeleton, unmeasured","version":"0.1.0"}
+{
+  "config": {
+    "cpu": {
+      "features_disable": [],
+      "model": "max",
+      "topology": {
+        "cores": 2,
+        "sockets": 1,
+        "threads": 1
+      },
+      "vcpus": 2
+    },
+    "disk": {
+      "aio": "threads",
+      "cache": "writeback",
+      "interface": "virtio"
+    },
+    "display": {
+      "device": "virtio-gpu-pci",
+      "max_height": 800,
+      "max_width": 1280
+    },
+    "input": {
+      "pointer": "usb-tablet"
+    },
+    "memory": {
+      "balloon": true,
+      "prealloc": false,
+      "ram_mb": 1536
+    },
+    "network": {
+      "device": "virtio-net-pci"
+    },
+    "tcg": {
+      "icount_shift": null,
+      "tb_size_mb": 128,
+      "threading": "single"
+    },
+    "translation_cache": {
+      "tier": "persistent",
+      "budget_mb": 256,
+      "budget_fraction_of_host_ram": 0.0625,
+      "eviction": "lru",
+      "persist": true,
+      "prewarm": [
+        {
+          "target": "boot",
+          "source": "history",
+          "priority": 1
+        },
+        {
+          "target": "kernel",
+          "source": "history",
+          "priority": 2
+        }
+      ],
+      "validate": "content-hash"
+    }
+  },
+  "evidence": {
+    "notes": "Skeleton pack demonstrating the format. Every value above is a hypothesis to be tested under docs/BENCHMARKS.md on real hardware. No performance claim is made.",
+    "status": "unmeasured"
+  },
+  "format": "qtp-pack/1",
+  "id": "debian-arm64__iphone13-utmse",
+  "match": {
+    "exclude": {
+      "host": {
+        "ram_mb_below": 3072
+      }
+    },
+    "guest": {
+      "arch": [
+        "aarch64"
+      ],
+      "os_family": [
+        "linux"
+      ],
+      "workload": [
+        "desktop",
+        "sbc-image"
+      ]
+    },
+    "host": {
+      "chip": [
+        "apple-a15"
+      ],
+      "jit_available": false,
+      "platform": [
+        "ios"
+      ],
+      "thermal_class": [
+        "phone"
+      ]
+    }
+  },
+  "modes": {
+    "battery": {
+      "cpu": {
+        "topology": {
+          "cores": 1,
+          "sockets": 1,
+          "threads": 1
+        },
+        "vcpus": 1
+      },
+      "display": {
+        "max_height": 640,
+        "max_width": 1024
+      },
+      "memory": {
+        "ram_mb": 1024
+      }
+    },
+    "performance": {
+      "cpu": {
+        "topology": {
+          "cores": 3,
+          "sockets": 1,
+          "threads": 1
+        },
+        "vcpus": 3
+      }
+    },
+    "sustained": {
+      "cpu": {
+        "topology": {
+          "cores": 1,
+          "sockets": 1,
+          "threads": 1
+        },
+        "vcpus": 1
+      },
+      "display": {
+        "max_height": 640,
+        "max_width": 1024
+      }
+    }
+  },
+  "rationale": {
+    "cpu.vcpus": "Hypothesis: 2 vCPUs on a 2-performance-core phone leaves host UI/I/O headroom. To be A/B measured at 1/2/3.",
+    "disk.interface": "virtio where guest drivers exist; cheaper than emulated IDE/SATA.",
+    "display.max_width": "Framebuffer cost hypothesis: capping guest resolution reduces redraw cost on an interpreted GPU path. To be measured.",
+    "input.pointer": "usb-tablet gives absolute pointer positioning, avoiding pointer-grab weirdness on touch hosts.",
+    "memory.ram_mb": "Conservative fraction of a 4 GB phone's RAM to avoid host memory pressure kills; resolver also clamps by host RAM.",
+    "network.device": "virtio-net where guest drivers exist; cheaper than emulated e1000-class NICs.",
+    "tcg.tb_size_mb": "Starting hypothesis for A/B measurement: interpreter re-translation cost vs RAM on a JIT-less host. Not a claim \u2014 see evidence.",
+    "tcg.threading": "Single-thread TCG is the safe baseline where multi-thread TCG support varies by build; revisit with measurements.",
+    "translation_cache.tier": "Intent only (docs/AOT-CACHE.md): stock QEMU/UTM SE honours volatile tier; on iOS persistence could only store interpreter bytecode (W^X forbids native code cache). Unmeasured.",
+    "translation_cache.budget_mb": "Hypothesis budget for A/B measurement; resolver clamps cache+guest RAM vs host RAM. Not a claim."
+  },
+  "title": "Debian arm64 desktop on iPhone 13 (UTM SE) \u2014 skeleton, unmeasured",
+  "version": "0.1.0"
+}
