@@ -1,0 +1,12 @@
+{
+  "calibrated": false,
+  "chip": "apple-a18-pro",
+  "cool_rate": 0.0,
+  "device_identifier": "iPhone17,1",
+  "format": "qtp-calibration/1",
+  "governor_mode": "balanced",
+  "heat_rate": 0.0,
+  "notes": "Per-device calibration. Persisted by the frontend for this unit only; never shipped inside a pack. observations=0 means uncalibrated.",
+  "observations": 0,
+  "seconds_to_serious": 0.0
+}
