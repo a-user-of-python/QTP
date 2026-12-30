@@ -379,6 +379,19 @@ pair of entries for packs; it does not modify the `.utm` entries:
 
 ### 5.2 Delivery paths into the app
 
+> **Hard requirement (device verdict, 2026-12-30): no file picker.**
+> The signing profile used on device has no file-picker permission, so
+> `.fileImporter` must not be the (or a required) import path. The
+> primary path is the app **Documents folder**: the fork keeps
+> `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace` on, so
+> Documents is visible in Files (On My iPhone \u2192 <fork app>), the user
+> copies `.qtp` files there (e.g. from QTP Generator's Documents folder,
+> which saves packs the same way for the same reason), and the app
+> lists `.qtp` files found in Documents (scan on launch/foreground +
+> manual refresh) for preview/apply. Open-in/AirDrop (path 1) may stay
+> as a bonus; the in-app picker (path 2) is optional/deferred and must
+> never gate import.
+
 All four paths converge on one function, `UTMData.importQTP(from:)`
 (new), mirroring how `.utm` import converges on
 `UTMData.importUTM(from:asShortcut:)`:
@@ -397,7 +410,7 @@ All four paths converge on one function, `UTMData.importQTP(from:)`
    (`startAccessingSecurityScopedResource`) the way `importUTM` does,
    including taking a persistent bookmark before scope is dropped if
    the file is referenced beyond the import.
-2. **In-app file picker**: `ContentView` already has a
+2. **In-app file picker (optional, never required \u2014 see hard requirement above)**: `ContentView` already has a
    `.fileImporter` for `[.UTM, .UTMextension]` (the `UTType` statics
    live in `Services/UTMExtensions.swift`). Fork patch: add
    `UTType.QTP` there (`UTType(exportedAs: "<identifier>")`, plus an

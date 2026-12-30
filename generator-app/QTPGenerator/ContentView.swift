@@ -16,8 +16,8 @@ struct ContentView: View {
     @State private var refreshHzCap = 30.0
     @State private var jitAvailable = false
 
-    @State private var shareURL: URL?
-    @State private var showingShare = false
+    @State private var savedPacks: [SavedPack] = []
+    @State private var savedMessage: String?
     @State private var errorMessage: String?
 
     private var guest: GuestPreset {
@@ -68,20 +68,16 @@ struct ContentView: View {
                 slidersSection
                 if !warnings.isEmpty { warningsSection }
                 generateSection
+                savedSection
                 previewSection
             }
             .navigationTitle("QTP Generator")
-            .onAppear { applyDefaults() }
+            .onAppear { applyDefaults(); refreshSavedPacks() }
             .onChange(of: guestID) { _ in
                 workload = guest.defaultWorkload
                 applyDefaults()
             }
             .onChange(of: profile) { _ in applyDefaults() }
-            .sheet(isPresented: $showingShare) {
-                if let shareURL {
-                    ActivityShareSheet(items: [shareURL])
-                }
-            }
             .alert("Could not generate pack",
                    isPresented: Binding(get: { errorMessage != nil },
                                         set: { if !$0 { errorMessage = nil } })) {
@@ -192,9 +188,9 @@ struct ContentView: View {
     private var generateSection: some View {
         Section {
             Button {
-                generateAndShare()
+                generateAndSave()
             } label: {
-                Label("Generate .qtp pack", systemImage: "square.and.arrow.up")
+                Label("Generate .qtp pack", systemImage: "tray.and.arrow.down.fill")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -211,6 +207,37 @@ struct ContentView: View {
 
             Text("Packs are unmeasured hypotheses (evidence: unmeasured). No speed claim is made until benchmarked.")
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private var savedSection: some View {
+        Section("Saved packs (Files \u{2192} On My iPhone \u{2192} QTP Generator)") {
+            if let savedMessage {
+                Label(savedMessage, systemImage: "checkmark.circle.fill")
+            }
+            if savedPacks.isEmpty {
+                Text("No packs saved yet. Generate one above; it is written straight to this app's Documents folder \u{2014} no file picker or share sheet.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(savedPacks) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).fontWeight(.semibold)
+                        Text("\(item.sizeText) \u{00B7} \(item.modifiedText)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .onDelete { offsets in
+                    for index in offsets {
+                        try? FileManager.default.removeItem(at: savedPacks[index].url)
+                    }
+                    refreshSavedPacks()
+                }
+            }
+            Button {
+                refreshSavedPacks()
+            } label: {
+                Label("Refresh list", systemImage: "arrow.clockwise")
+            }
         }
     }
 
@@ -251,27 +278,58 @@ struct ContentView: View {
         }
     }
 
-    private func generateAndShare() {
+    /// Save straight into the app Documents folder. The signing profile
+    /// has no file-picker permission, so no picker/share sheet is used.
+    /// UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace (Info.plist)
+    /// make Documents visible in the Files app.
+    private func generateAndSave() {
         do {
             let data = try generator.encode(pack)
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("\(pack.id).qtp")
+            let dir = try Self.documentsDirectory()
+            let url = dir.appendingPathComponent("\(pack.id).qtp")
             try data.write(to: url, options: .atomic)
-            shareURL = url
-            showingShare = true
+            savedMessage = "Saved \(url.lastPathComponent) to Files \u{2192} On My iPhone \u{2192} QTP Generator"
+            refreshSavedPacks()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
-}
 
-private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    static func documentsDirectory() throws -> URL {
+        try FileManager.default.url(for: .documentDirectory, in: .userDomainMask,
+                                    appropriateFor: nil, create: true)
     }
 
-    func updateUIViewController(_ controller: UIActivityViewController,
-                                context: Context) {}
+    private func refreshSavedPacks() {
+        guard let dir = try? Self.documentsDirectory(),
+              let urls = try? FileManager.default.contentsOfDirectory(
+                at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]) else {
+            savedPacks = []
+            return
+        }
+        savedPacks = urls
+            .filter { $0.pathExtension.lowercased() == "qtp" }
+            .map { url in
+                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                return SavedPack(url: url,
+                                 size: values?.fileSize ?? 0,
+                                 modified: values?.contentModificationDate ?? .distantPast)
+            }
+            .sorted { $0.modified > $1.modified }
+    }
+}
+
+private struct SavedPack: Identifiable {
+    let url: URL
+    let size: Int
+    let modified: Date
+    var id: URL { url }
+    var name: String { url.lastPathComponent }
+    var sizeText: String {
+        ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+    }
+    var modifiedText: String {
+        modified.formatted(date: .abbreviated, time: .shortened)
+    }
 }

@@ -24,7 +24,11 @@ iOS 17+.
    defaults. Warnings appear for RAM over half the host, vCPUs using every
    core, display wider than the screen, and x86_64-on-ARM emulation.
 5. **Preview** the exact pack JSON live, copy it, or tap
-   **Generate .qtp pack** to write `<pack-id>.qtp` and open the share sheet.
+   **Generate .qtp pack** to write `<pack-id>.qtp` straight into the app
+   Documents folder (visible in Files → On My iPhone → QTP Generator via
+   `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`). No file
+   picker or share sheet is used — the signing profile has no file-picker
+   permission. Saved packs are listed in the app (swipe to delete).
 
 Generated packs always carry `evidence.status: "unmeasured"` with a note
 saying no benchmark was run. Values are hypotheses to measure under
@@ -35,7 +39,7 @@ saying no benchmark was run. Values are hypotheses to measure under
 | File | Contents |
 | --- | --- |
 | `QTPGenerator/QTPGeneratorApp.swift` | App entry point |
-| `QTPGenerator/ContentView.swift` | Form UI, sliders, preview, share sheet |
+| `QTPGenerator/ContentView.swift` | Form UI, sliders, preview, Documents save + saved-pack list |
 | `QTPGenerator/PackSchema.swift` | Local copy of `qtp-pack/1` Codable types, guest presets, `PackGenerating` protocol + local stub generator |
 | `QTPGenerator/HostProbe.swift` | Auto-detected host facts |
 | `QTPGenerator/Info.plist` | Bundle info; declares the `.qtp` exported type (`com.user.qtp.pack`, conforms to `public.json`) |

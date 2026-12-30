@@ -137,3 +137,14 @@ argv for the same pack and host/guest profiles.
   Swift gate; the mirror suite is what executes the rules today.
 - Nothing here has run inside UTM or on a device. This is the
   import/mapping layer only.
+
+
+## Import path requirement (no file picker)
+
+Device verdict (2026-12-30): the signing profile has no file-picker
+permission. Modded UTM must read `.qtp` packs from its own app
+**Documents folder** (`UIFileSharingEnabled` +
+`LSSupportsOpeningDocumentsInPlace`, visible in Files), listing packs
+found there for preview/apply \u2014 no `.fileImporter`/share sheet
+required. QTP Generator saves packs to its Documents folder the same
+way. See `docs/utm-fork.md` \u00a75.2.
