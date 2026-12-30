@@ -1,0 +1,145 @@
+pack: debian-arm64__iphone13-utmse v0.1.0
+title: Debian arm64 desktop on iPhone 13 (UTM SE) — skeleton, unmeasured
+evidence: unmeasured
+
+QEMU arguments:
+  -accel tcg,tb-size=128,thread=single -cpu max -smp 2,sockets=1,cores=2,threads=1 -m 1536 -device virtio-balloon-pci -device virtio-gpu-pci,xres=1280,yres=800 -drive file=<disk>,format=qcow2,cache=writeback,aio=threads,discard=unmap -netdev user,id=net0 -device virtio-net-pci,netdev=net0 -device usb-tablet
+
+UTM config values:
+{
+  "balloonEnabled": true,
+  "balloonTargetMB": 1024,
+  "cpuCount": 2,
+  "cpuFeaturesDisable": [],
+  "cpuFeaturesEnable": [],
+  "cpuModel": "max",
+  "cpuTopology": {
+    "cores": 2,
+    "sockets": 1,
+    "threads": 1
+  },
+  "diskAIO": "threads",
+  "diskCache": "writeback",
+  "diskClusterSizeKB": 64,
+  "diskDetectZeroes": "off",
+  "diskDiscard": "unmap",
+  "diskFormat": "qcow2",
+  "diskInterface": "virtio",
+  "diskPreallocation": "off",
+  "diskQueues": 1,
+  "displayDevice": "virtio-gpu-pci",
+  "displayHeight": 800,
+  "displayRefreshHzCap": 30,
+  "displayWidth": 1280,
+  "hugepagesMode": "off",
+  "hugepagesSizeMB": null,
+  "icountShift": null,
+  "ioThreads": 0,
+  "memoryMB": 1536,
+  "memoryPrealloc": false,
+  "networkDevice": "virtio-net-pci",
+  "networkMTU": null,
+  "networkQueues": 1,
+  "pointerDevice": "usb-tablet",
+  "snapshotInvalidateOn": [
+    "image-change",
+    "config-change"
+  ],
+  "snapshotName": "qtp-boot",
+  "snapshotResume": "off",
+  "tcgTBSizeMB": 128,
+  "tcgThreading": "single"
+}
+
+Thermal profile:
+{
+  "curve": [
+    {
+      "afterSeconds": 300,
+      "expectedState": "fair",
+      "step": 1
+    },
+    {
+      "afterSeconds": 900,
+      "expectedState": "serious",
+      "step": 2
+    }
+  ],
+  "steps": [
+    {
+      "name": "full",
+      "refreshHzCap": 30,
+      "resolutionScale": 1.0,
+      "vcpusCap": null
+    },
+    {
+      "name": "warm",
+      "refreshHzCap": 20,
+      "resolutionScale": 0.85,
+      "vcpusCap": 2
+    },
+    {
+      "name": "hot",
+      "refreshHzCap": 15,
+      "resolutionScale": 0.7,
+      "vcpusCap": 1
+    },
+    {
+      "name": "critical",
+      "refreshHzCap": 10,
+      "resolutionScale": 0.5,
+      "vcpusCap": 1
+    }
+  ]
+}
+
+Driver declarations (declare-only, never bundled/fetched):
+[
+  {
+    "fallbackDevice": "e1000",
+    "kind": "virtio-net",
+    "name": "virtio_net",
+    "satisfied": true,
+    "source": "guest-bundled"
+  },
+  {
+    "fallbackDevice": "ide-hd",
+    "kind": "virtio-blk",
+    "name": "virtio_blk",
+    "satisfied": true,
+    "source": "guest-bundled"
+  },
+  {
+    "fallbackDevice": "ramfb",
+    "kind": "virtio-gpu",
+    "name": "virtio_gpu",
+    "satisfied": true,
+    "source": "guest-bundled"
+  },
+  {
+    "fallbackDevice": "none",
+    "kind": "balloon",
+    "name": "virtio_balloon",
+    "satisfied": true,
+    "source": "guest-bundled"
+  }
+]
+
+Diagnostics:
+  - snapshot.resume prefer -> off (frontend cannot resume snapshots)
+
+Explanation:
+  - pack debian-arm64__iphone13-utmse v0.1.0 imported; evidence: unmeasured
+  - cpu.vcpus: Hypothesis: 2 vCPUs on a 2-performance-core phone leaves host UI/I/O headroom. To be A/B measured at 1/2/3.
+  - disk.discard: Guest trim passed to qcow2 keeps image small on phone storage; correctness check required in benchmarks.
+  - disk.interface: virtio where guest drivers exist; cheaper than emulated IDE/SATA.
+  - display.max_width: Framebuffer cost hypothesis: capping guest resolution reduces redraw cost on an interpreted GPU path. To be measured.
+  - display.refresh_hz_cap: Hypothesis: interpreted display path cannot usefully exceed this; cap saves host redraw work. To be measured.
+  - drivers.required: Declared only, never bundled: Debian arm64 ships virtio drivers; fallbacks named for guests that do not.
+  - input.pointer: usb-tablet gives absolute pointer positioning, avoiding pointer-grab weirdness on touch hosts.
+  - memory.ram_mb: Conservative fraction of a 4 GB phone's RAM to avoid host memory pressure kills; resolver also clamps by host RAM.
+  - network.device: virtio-net where guest drivers exist; cheaper than emulated e1000-class NICs.
+  - snapshot.resume: Resume from saved boot state instead of cold boot where frontend supports it; invalidated on image/config change. Unmeasured.
+  - tcg.tb_size_mb: Starting hypothesis for A/B measurement: interpreter re-translation cost vs RAM on a JIT-less host. Not a claim — see evidence.
+  - tcg.threading: Single-thread TCG is the safe baseline where multi-thread TCG support varies by build; revisit with measurements.
+  - thermal.curve: Hypothesis heat curve for this pairing, unmeasured. Governor calibration replaces it with this phone's learned behaviour over time.
