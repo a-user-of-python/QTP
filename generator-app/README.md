@@ -6,7 +6,9 @@ iOS 17+.
 
 ## What it does
 
-1. **Pick a guest OS** (Debian/Ubuntu/Fedora/Alpine arm64, Windows 11 ARM64,
+1. **Pick a guest OS** \u2014 or tap an ISO/disk image found in the app
+   Documents folder (scanned automatically, no file picker; preset is
+   guessed from the filename). Or pick manually: (Debian/Ubuntu/Fedora/Alpine arm64, Windows 11 ARM64,
    Debian/Windows x86_64) and workload.
 2. **Host is auto-detected**: model identifier, iOS version, RAM, core count,
    display pixels and max refresh, current thermal state. The chip is not

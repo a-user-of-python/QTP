@@ -388,7 +388,11 @@ pair of entries for packs; it does not modify the `.utm` entries:
 > copies `.qtp` files there (e.g. from QTP Generator's Documents folder,
 > which saves packs the same way for the same reason), and the app
 > lists `.qtp` files found in Documents (scan on launch/foreground +
-> manual refresh) for preview/apply. Open-in/AirDrop (path 1) may stay
+> manual refresh) for preview/apply. Same rule for OS images: scan
+> Documents for ISO/disk images (.iso/.img/.qcow2/.vhd/.vhdx/.vmdk)
+> and list them as OS/VM choices \u2014 no picker. QTP Generator does
+> the same scan in its own Documents folder and guesses the guest
+> preset from the filename. Open-in/AirDrop (path 1) may stay
 > as a bonus; the in-app picker (path 2) is optional/deferred and must
 > never gate import.
 

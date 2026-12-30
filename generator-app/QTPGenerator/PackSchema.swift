@@ -87,6 +87,7 @@ struct GeneratorInput {
     var refreshHzCap: Int
     var jitAvailable: Bool
     var host: HostInfo
+    var imageName: String? = nil
 }
 
 /// Seam for generator-core. The local implementation below is a stub that
@@ -217,6 +218,7 @@ struct LocalPackGenerator: PackGenerating {
             config: config,
             modes: modes,
             rationale: [
+                "guest.image": input.imageName.map { "Pack generated for image file \($0) found in the app Documents folder (no file picker). Guest preset was guessed from the filename; verify it matches the image." } ?? "No image file selected; guest preset chosen manually.",
                 "tcg.tb_size_mb": "Starting hypothesis for the \(input.profile.label) profile; A/B measure per docs/BENCHMARKS.md. Not a claim.",
                 "tcg.threading": "Single-thread TCG is the safe baseline where multi-thread support varies by build.",
                 "cpu.vcpus": "Chosen in the generator; fewer vCPUs than host cores leaves headroom for host UI/I/O. To be measured.",

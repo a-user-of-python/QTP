@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var jitAvailable = false
 
     @State private var savedPacks: [SavedPack] = []
+    @State private var images: [SavedPack] = []
+    @State private var selectedImage: String?
     @State private var savedMessage: String?
     @State private var errorMessage: String?
 
@@ -29,7 +31,7 @@ struct ContentView: View {
                        ramMB: Int(ramMB), vcpus: Int(vcpus),
                        displayWidth: Int(displayWidth),
                        refreshHzCap: Int(refreshHzCap),
-                       jitAvailable: jitAvailable, host: host)
+                       jitAvailable: jitAvailable, host: host, imageName: selectedImage)
     }
 
     private var pack: QTPPack { generator.makePack(input) }
@@ -63,6 +65,7 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 guestSection
+                imagesSection
                 hostSection
                 profileSection
                 slidersSection
@@ -72,7 +75,7 @@ struct ContentView: View {
                 previewSection
             }
             .navigationTitle("QTP Generator")
-            .onAppear { applyDefaults(); refreshSavedPacks() }
+            .onAppear { applyDefaults(); refreshSavedPacks(); refreshImages() }
             .onChange(of: guestID) { _ in
                 workload = guest.defaultWorkload
                 applyDefaults()
@@ -102,6 +105,42 @@ struct ContentView: View {
                 Text("Server").tag("server")
                 Text("SBC image").tag("sbc-image")
                 Text("Retro").tag("retro")
+            }
+        }
+    }
+
+    /// OS choices from image files already in Documents. No file picker:
+    /// copy ISO/disk images into Files \u{2192} On My iPhone \u{2192} QTP Generator
+    /// (modded UTM does the same scan in its own Documents folder; apps
+    /// cannot read each other's folders).
+    private var imagesSection: some View {
+        Section("OS images in Documents") {
+            if images.isEmpty {
+                Text("No ISO/disk images found. Copy .iso/.img/.qcow2/.vhd/.vhdx/.vmdk files into Files \u{2192} On My iPhone \u{2192} QTP Generator, then Refresh.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(images) { item in
+                    Button {
+                        selectImage(item)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name).fontWeight(.semibold)
+                                Text("\(item.sizeText) \u{00B7} guessed: \(Self.guessPreset(for: item.name).label)")
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if selectedImage == item.name {
+                                Image(systemName: "checkmark.circle.fill")
+                            }
+                        }
+                    }
+                }
+            }
+            Button {
+                refreshImages()
+            } label: {
+                Label("Refresh images", systemImage: "arrow.clockwise")
             }
         }
     }
@@ -276,6 +315,49 @@ struct ContentView: View {
             displayWidth = 1024
             refreshHzCap = min(refreshHzCap, 20)
         }
+    }
+
+    private func selectImage(_ item: SavedPack) {
+        selectedImage = item.name
+        guestID = Self.guessPreset(for: item.name).id
+    }
+
+    static func guessPreset(for filename: String) -> GuestPreset {
+        let name = filename.lowercased()
+        let x86 = name.contains("x86_64") || name.contains("amd64") || name.contains("x64")
+        let arch = x86 ? "x86_64" : "arm64"
+        let family: String
+        if name.contains("win") { family = "windows" }
+        else if name.contains("ubuntu") { family = "ubuntu" }
+        else if name.contains("fedora") { family = "fedora" }
+        else if name.contains("alpine") { family = "alpine" }
+        else { family = "debian" }
+        if let match = GuestPreset.all.first(where: { $0.id == "\(family)-\(arch)" }) {
+            return match
+        }
+        if family == "windows" {
+            return GuestPreset.all.first { $0.id == "windows11-arm64" } ?? GuestPreset.all[0]
+        }
+        return GuestPreset.all.first { $0.id == "debian-\(arch)" } ?? GuestPreset.all[0]
+    }
+
+    private func refreshImages() {
+        let exts: Set<String> = ["iso", "img", "qcow2", "vhd", "vhdx", "vmdk", "dmg", "utm", "raw", "vdi"]
+        guard let dir = try? Self.documentsDirectory(),
+              let urls = try? FileManager.default.contentsOfDirectory(
+                at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]) else {
+            images = []
+            return
+        }
+        images = urls
+            .filter { exts.contains($0.pathExtension.lowercased()) }
+            .map { url in
+                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                return SavedPack(url: url, size: values?.fileSize ?? 0,
+                                 modified: values?.contentModificationDate ?? .distantPast)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     /// Save straight into the app Documents folder. The signing profile
